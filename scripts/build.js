@@ -216,6 +216,7 @@ function firstBlockText(body = '') {
     if (!text) continue;
     if (/^#{1,6}\s+/.test(text)) continue;
     if (/^\{add\s+/i.test(text)) continue;
+    if (/^\{(?:https?:\/\/|[A-Za-z0-9_.-]+\.[A-Za-z]{2,}\/)\S*\}$/.test(text)) continue;
     if (/^!\[[^\]]*\]\([^)]*\)$/.test(text)) continue;
     if (/^(```|~~~)/.test(text)) continue;
     if (/^([-*_])(?:\s*\1){2,}$/.test(text)) continue;
@@ -494,8 +495,15 @@ function mediaUrl(rel) {
 
 function imageSize(file) {
   try {
-    const ext = path.extname(file).toLowerCase();
-    if (ext === '.png') {
+    return imageSizeFile(file);
+  } catch {
+    return null;
+  }
+}
+
+function imageSizeFile(file) {
+  const ext = path.extname(file).toLowerCase();
+  if (ext === '.png') {
       const buffer = Buffer.alloc(24);
       const fd = fs.openSync(file, 'r');
       fs.readSync(fd, buffer, 0, 24, 0);
@@ -574,9 +582,6 @@ function imageSize(file) {
         offset += 2 + length;
       }
     }
-  } catch {
-    return null;
-  }
   return null;
 }
 
@@ -614,7 +619,7 @@ function resolveHref(raw, ctx) {
   const articleMatch = url.match(/^([^#?]+)\.(?:md|markdown|txt)(#.*)?$/i);
   if (articleMatch) {
     const target = ctx.linkMap.get(normalizeKey(path.posix.basename(articleMatch[1])));
-    if (target) return `${target.slug}.html${articleMatch[2] || ''}`;
+    if (target) return `${target.slug}${articleMatch[2] || ''}`;
   }
 
   return encodeRel(url.replace(/^\.\//, ''));
@@ -1196,6 +1201,39 @@ function mediaLabel(count, kinds) {
   return `${count} media`;
 }
 
+function pickShareImage(article) {
+  const candidates = Array.from(article.localMedia.values());
+  const rank = (file) => {
+    const kind = kindForExtension(file.ext);
+    const order = kind === 'image' && file.ext !== '.gif' ? 0 : kind === 'image' ? 1 : 2;
+    return [order, file.rel];
+  };
+  candidates.sort((a, b) => {
+    const [ra, na] = rank(a);
+    const [rb, nb] = rank(b);
+    return ra - rb || String(na || '').localeCompare(String(nb || ''));
+  });
+  for (const file of candidates) {
+    const size = imageSize(file.abs);
+    if (!size || size.width < 300 || size.height < 157) continue;
+    return { rel: file.rel, kind: kindForExtension(file.ext), width: size.width, height: size.height };
+  }
+  return null;
+}
+
+function cardUrl(site, slug) {
+  if (!site.url) return '';
+  const base = String(site.url).replace(/\/$/, '');
+  const png = path.join(SITE_DIR, 'cards', `${slug}.png`);
+  return `${base}/cards/${slug}${fs.existsSync(png) ? '.png' : '.svg'}`;
+}
+
+function shareImageUrl(site, article) {
+  if (!site.url || !article.shareImage) return '';
+  const escaped = article.shareImage.rel.split('/').map(encodeURIComponent).join('/');
+  return `${String(site.url).replace(/\/$/, '')}/${escaped}`;
+}
+
 function layout({
   site,
   title,
@@ -1209,11 +1247,19 @@ function layout({
   canonical = '',
   jsonLd = '',
   published = '',
-  math = false
+  math = false,
+  image = '',
+  mainImage = '',
+  mainImageKind = ''
 }) {
   const fullTitle = title === site.title ? site.title : `${title} — ${site.title}`;
   const canonicalTag = canonical ? `<link rel="canonical" href="${escapeHtml(canonical)}">` : '';
   const ogUrl = canonical ? `<meta property="og:url" content="${escapeHtml(canonical)}">` : '';
+  const ogImage = image ? `<meta property="og:image" content="${escapeHtml(image)}">` : '';
+  // Cards rendered by the build are 1200x630; media images keep the square card.
+  const largeCard = Boolean(image) && (mainImageKind === 'photo' || image.includes('/cards/'));
+  const cardType = largeCard ? 'summary_large_image' : 'summary';
+  const imageAlt = largeCard ? title : '';
   const schema = jsonLd
     ? `<script type="application/ld+json">${jsonLd.replace(/</g, '\\u003c')}</script>`
     : '';
@@ -1234,7 +1280,11 @@ function layout({
   <meta property="og:description" content="${escapeHtml(description)}">
   ${ogUrl}
   ${published ? `<meta property="article:published_time" content="${escapeHtml(published)}">` : ''}
-  <meta name="twitter:card" content="summary">
+  <meta name="twitter:card" content="${cardType}">
+${ogImage}
+${image ? '<meta name="twitter:image" content="' + escapeHtml(image) + '">' : ''}
+${imageAlt ? '<meta name="twitter:image:alt" content="' + escapeHtml(imageAlt) + '">' : ''}
+${imageAlt ? '<meta property="og:image:alt" content="' + escapeHtml(imageAlt) + '">' : ''}
   <meta name="twitter:title" content="${escapeHtml(fullTitle)}">
   <meta name="twitter:description" content="${escapeHtml(description)}">
   ${canonicalTag}
@@ -1307,7 +1357,7 @@ function indexPage(site, articles) {
         : '';
 
       return `<li class="article-item" data-article-item data-slug="${article.slug}">
-  <a class="article-link" href="articles/${article.slug}.html">
+  <a class="article-link" href="articles/${article.slug}">
     <span class="article-item__num" aria-hidden="true">${number}</span>
     <span class="article-item__content">
       <span class="article-item__title">${escapeHtml(article.title)}</span>
@@ -1358,6 +1408,8 @@ function indexPage(site, articles) {
     content,
     canonical,
     bodyClass: 'home-page',
+  image: cardUrl(site, 'default'),
+  mainImageKind: 'photo',
     navLabel: 'Archive',
     navHref: '#archive'
   });
@@ -1374,7 +1426,7 @@ function articlePage(site, article, next) {
   if (article.dateText && !article.hideDate) kickerParts.push(`<span>${escapeHtml(article.dateText)}</span>`);
 
   const nextBlock = next
-    ? `<a class="next-file" href="${next.slug}.html">
+    ? `<a class="next-file" href="${next.slug}">
         <span class="next-file__label">Next file</span>
         <span class="next-file__title">${escapeHtml(next.title)} ${arrowSvg('next-file__arrow')}</span>
       </a>`
@@ -1400,9 +1452,23 @@ ${article.content}
   </article>
 </main>`;
 
-  const canonical = site.url
-    ? `${String(site.url).replace(/\/$/, '')}/articles/${article.slug}.html`
-    : '';
+  // Clean, extension-less URLs: GitHub Pages serves articles/x from
+  // articles/x.html, and the articles/x/ folder catches stray trailing slashes.
+  const pageUrl = site.url ? `${String(site.url).replace(/\/$/, '')}/articles/${article.slug}` : '';
+  const canonical = pageUrl;
+  const mediaImage = shareImageUrl(site, article);
+  const cardImage = cardUrl(site, article.slug);
+  const shareImage = cardImage || mediaImage;
+  const jsonLdImage = shareImage
+    ? [
+        {
+          '@type': 'ImageObject',
+      url: shareImage,
+          ...(article.shareImage && article.shareImage.width ? { width: article.shareImage.width } : {}),
+          ...(article.shareImage && article.shareImage.height ? { height: article.shareImage.height } : {})
+        }
+      ]
+    : undefined;
 
   const jsonLd = JSON.stringify({
     '@context': 'https://schema.org',
@@ -1412,6 +1478,7 @@ ${article.content}
     datePublished: article.dateIso,
     ...(site.author ? { author: { '@type': 'Person', name: site.author } } : {}),
     ...(canonical ? { mainEntityOfPage: canonical, url: canonical } : {}),
+  ...(jsonLdImage ? { image: jsonLdImage } : {}),
     ...(site.title ? { isPartOf: { '@type': 'Blog', name: site.title } } : {})
   });
 
@@ -1428,8 +1495,68 @@ ${article.content}
     canonical,
     jsonLd,
     published: article.dateIso,
-    math: article.hasMath
+    math: article.hasMath, 
+  image: shareImage,
+  mainImage: article.mainImage,
+  mainImageKind: article.mainImageKind
   });
+}
+
+function redirectPage(target) {
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Redirecting…</title>
+<link rel="canonical" href="${escapeHtml(target)}">
+<meta name="robots" content="noindex">
+<meta http-equiv="refresh" content="0; url=${escapeHtml(target)}">
+</head>
+<body>
+<p><a href="${escapeHtml(target)}">Continue to this file</a></p>
+</body>
+</html>`;
+}
+
+function shareCardSvg(site, article) {
+  const pad = 96;
+  const width = 1200;
+  const height = 630;
+  const maxWidth = width - pad * 2;
+  const wrap = (text, size, limit) => {
+    const words = String(text || '').split(/\s+/).filter(Boolean);
+    const lines = [];
+    let current = '';
+    for (const word of words) {
+      const next = current ? `${current} ${word}` : word;
+      if (next.length * size * 0.56 > limit && current) {
+        lines.push(current);
+        current = word;
+      } else {
+        current = next;
+      }
+    }
+    if (current) lines.push(current);
+    return lines;
+  };
+  const titleSize = 74;
+  const titleLines = wrap(article.title, titleSize, maxWidth).slice(0, 3);
+  const textLines = wrap(article.description, 32, maxWidth).slice(0, 3);
+  const titleY = height - pad - 150 - textLines.length * 46;
+  const esc = (value) => escapeHtml(value).replace(/'/g, '&#39;');
+  const title = titleLines
+    .map((line, index) => `<text x="${pad}" y="${titleY + index * (titleSize + 10)}" font-family="Bookerly, Georgia, serif" font-size="${titleSize}" fill="#14110b">${esc(line)}</text>`)
+    .join('');
+  const text = textLines
+    .map((line, index) => `<text x="${pad}" y="${height - pad - 20 - (textLines.length - 1 - index) * 46}" font-family="Bookerly, Georgia, serif" font-size="34" fill="#5c5445">${esc(line)}</text>`)
+    .join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
+<rect width="${width}" height="${height}" fill="#EDE8D0"/>
+<rect x="${pad}" y="${pad}" width="64" height="4" fill="#14110b"/>
+<text x="${pad}" y="${pad + 66}" font-family="Bookerly, Georgia, serif" font-size="24" fill="#5c5445">${esc(site.title)}${article.number ? ` · NO. ${esc(article.number)}` : ''}</text>
+${title}
+${text}
+</svg>`;
 }
 
 function notFoundPage(site) {
@@ -1471,6 +1598,10 @@ function getGitDate(file) {
   }
 }
 
+  function ledeOrEcho(text, heading) {
+  return makeExcerpt(text) === heading ? '' : undefined;
+}
+
 function extractTitle(body, fm, base) {
   const lines = String(body).split('\n');
   const first = lines.findIndex((line) => line.trim() !== '');
@@ -1479,13 +1610,14 @@ function extractTitle(body, fm, base) {
     const heading = lines[first].match(/^(#{1,6})\s+(.+?)\s*#*\s*$/);
     if (heading) {
       const headingTitle = stripInline(heading[2]).replace(/[:：]+$/, '').trim();
-      if (!fm.title) {
-        lines.splice(first, 1);
-        return { title: headingTitle || titleFromFilename(base), body: lines.join('\n') };
-      }
-      if (normalizeKey(headingTitle) === normalizeKey(fm.title)) {
+      if (fm.title && normalizeKey(headingTitle) === normalizeKey(fm.title)) {
         lines.splice(first, 1);
         return { title: fm.title, body: lines.join('\n') };
+      }
+      if (!fm.title) {
+        lines.splice(first, 1);
+        const rest = lines.join('\n');
+        return { title: headingTitle || titleFromFilename(base), body: rest, lede: ledeOrEcho(rest, headingTitle) };
       }
     }
   }
@@ -1518,7 +1650,14 @@ function build() {
 
     if (fm.draft) continue;
 
-    const { title, body } = extractTitle(afterFrontmatter, fm, sourceBase);
+    const { title, body, lede } = extractTitle(afterFrontmatter, fm, sourceBase);
+
+    // The first explicit {add …} placeholder names the image that leads the
+    // article, which also becomes its social preview when it is a photo.
+  const leadMatch = String(body).match(/\{add\s+(photo|image|gif|video|audio|link|embed|youtube|vimeo)\s+([^{}|]+)/i);
+  const firstMedia = leadMatch && /^(photo|image|gif)$/i.test(leadMatch[1]) ? resolveMedia({ localMedia: new Map() }, leadMatch[2], mediaIndex) : null;
+  const mainImage = firstMedia && firstMedia.rel ? firstMedia.rel : '';
+  const mainImageKind = mainImage && /^photo\./i.test(leadMatch[1]) ? 'photo' : mainImage ? 'gif' : '';
     const slug = uniqueSlug(fm.slug || stripOrderPrefix(sourceBase), usedSlugs);
 
     const folderKeys = [
@@ -1541,7 +1680,8 @@ function build() {
     }
 
     const date = parseDate(fm.date) || parseDate(getGitDate(file)) || fs.statSync(file).mtime;
-    const description = fm.description || makeExcerpt(body) || `A file from the ${site.title} archive.`;
+    const excerpt = lede !== undefined ? lede : makeExcerpt(body);
+ const description = fm.description || excerpt || `A file from the ${site.title} archive.`;
     const tags = Array.isArray(fm.tags) ? fm.tags : [];
 
     articles.push({
@@ -1550,14 +1690,16 @@ function build() {
       sourceBase,
       slug,
       title,
-      subtitle: fm.subtitle || '',
+          subtitle: fm.subtitle || '',
       body,
-      excerpt: makeExcerpt(body),
+      excerpt,
       description,
       date,
       dateText: fm.hideDate ? '' : formatDate(date),
       dateIso: fm.date || date.toISOString(),
       hideDate: Boolean(fm.hideDate),
+      mainImage,
+      mainImageKind,
       tags,
       order: fm.order,
       readTime: readingTime(body),
@@ -1565,6 +1707,7 @@ function build() {
       localMedia: buildLocalMediaMap(localFiles),
       mediaCount: 0,
       mediaKinds: new Set(),
+    shareImage: null,
       content: ''
     });
   }
@@ -1594,6 +1737,7 @@ function build() {
     article.content = renderMarkdown(article.body, ctx);
     article.mediaCount = ctx.mediaCount;
     article.mediaKinds = ctx.mediaKinds;
+  article.shareImage = pickShareImage(article);
   });
 
   fs.rmSync(OUT_DIR, { recursive: true, force: true, maxRetries: 6, retryDelay: 120 });
@@ -1629,12 +1773,35 @@ function build() {
       articlePage(site, article, next),
       'utf8'
     );
+
+    // articles/<slug>/index.html redirects the .html form to the clean URL,
+    // so both addresses keep working while links stay short.
+    fs.mkdirSync(path.join(OUT_DIR, 'articles', article.slug), { recursive: true });
+    fs.writeFileSync(
+      path.join(OUT_DIR, 'articles', article.slug, 'index.html'),
+      redirectPage(`../${article.slug}`),
+      'utf8'
+    );
     const mediaNote = article.mediaCount ? `, ${mediaLabel(article.mediaCount, article.mediaKinds)}` : '';
     console.log(`  ✓ ${article.sourceName} → articles/${article.slug}.html (${article.readTime} min${mediaNote})`);
   });
 
   console.log(`\n${site.title} — ${articles.length} file${articles.length === 1 ? '' : 's'} built.`);
   console.log(`  output: ${toPosix(path.relative(ROOT, OUT_DIR))}/`);
+
+    if (site.url) {
+    fs.mkdirSync(path.join(OUT_DIR, 'cards'), { recursive: true });
+    for (const article of articles) {
+      const png = path.join(SITE_DIR, 'cards', `${article.slug}.png`);
+      if (fs.existsSync(png)) {
+        fs.copyFileSync(png, path.join(OUT_DIR, 'cards', `${article.slug}.png`));
+      } else {
+        fs.writeFileSync(path.join(OUT_DIR, 'cards', `${article.slug}.svg`), shareCardSvg(site, article), 'utf8');
+      }
+    }
+    const fallback = path.join(SITE_DIR, 'cards', 'default.png');
+    if (fs.existsSync(fallback)) fs.copyFileSync(fallback, path.join(OUT_DIR, 'cards', 'default.png'));
+  }
 
   if (warnings.length) {
     console.log('\nWarnings:');
