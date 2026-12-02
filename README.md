@@ -205,17 +205,6 @@ Edit `site.config.json`:
 metadata. All internal links are relative, so the site also works from a
 project subpath.
 
-## GitHub Pages
-
-1. Push this folder to a GitHub repository.
-2. In the repository, open **Settings → Pages**.
-3. Under **Build and deployment**, choose **Source: GitHub Actions**.
-4. Push to `main` (or `master`) or run the workflow manually.
-
-The workflow in `.github/workflows/pages.yml` builds `_site/` and publishes it.
-It fetches the full git history so article dates come from when each file was
-last committed.
-
 ## Fonts
 
 The web fonts in `site/fonts/` are generated from `Font/` with a useful Latin,
@@ -228,15 +217,24 @@ python scripts/build-fonts.py
 
 Otherwise the site can be built without Python.
 
-## Structure
+## License
 
-```text
-txt/                 Articles (.md, .markdown, .txt)
-media/               One folder per article, with images/video/audio
-Font/                Original Bookerly source fonts
-site/                Styles, scripts, favicon, web fonts and KaTeX
-scripts/build.js     Static site builder
-scripts/serve.js     Local preview server with rebuild-on-change
-scripts/build-fonts.py  Optional font optimiser
-_site/               Generated output (ignored by git)
-```
+The site code is released under the MIT License: you may use, copy, modify and
+distribute it, including commercially, as long as the copyright notice and
+permission notice travel with it.
+
+> Copyright (c) 2026 Seer09
+
+The full text is in [LICENSE](LICENSE).
+
+The essays and notes in `txt/`, along with the images and media in `media/`,
+are © 2026 Seer09 and are not covered by the MIT grant.
+
+Third-party work keeps its own terms:
+
+- **KaTeX** in `site/vendor/katex/` is MIT licensed (© 2013–2020 Khan Academy
+  and other contributors). Its text is in `site/vendor/katex/LICENSE` and is
+  copied into the built site as `assets/vendor/katex/LICENSE`.
+- **Bookerly** in `Font/` is Amazon's proprietary typeface. It is kept only so
+  `scripts/build-fonts.py` can regenerate `site/fonts/*.woff2`, and is not
+  redistributed under this project's license.
