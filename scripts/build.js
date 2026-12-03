@@ -1202,7 +1202,7 @@ function mediaLabel(count, kinds) {
 }
 
 function pickShareImage(article) {
-  const candidates = Array.from(article.localMedia.values());
+  const candidates = Array.from(article.localMedia.values()).flat();
   const rank = (file) => {
     const kind = kindForExtension(file.ext);
     const order = kind === 'image' && file.ext !== '.gif' ? 0 : kind === 'image' ? 1 : 2;
@@ -1225,7 +1225,13 @@ function cardUrl(site, slug) {
   if (!site.url) return '';
   const base = String(site.url).replace(/\/$/, '');
   const png = path.join(SITE_DIR, 'cards', `${slug}.png`);
-  return `${base}/cards/${slug}${fs.existsSync(png) ? '.png' : '.svg'}`;
+  return fs.existsSync(png) ? `${base}/cards/${slug}.png` : '';
+}
+
+// Vector fallback: fine for browsers and link unfurlers that read SVG,
+// but X ignores these, so they sit behind the article's own photo.
+function svgCardUrl(site, slug) {
+  return site.url ? `${String(site.url).replace(/\/$/, '')}/cards/${slug}.svg` : '';
 }
 
 function shareImageUrl(site, article) {
@@ -1254,8 +1260,15 @@ function layout({
 }) {
   const fullTitle = title === site.title ? site.title : `${title} — ${site.title}`;
   const canonicalTag = canonical ? `<link rel="canonical" href="${escapeHtml(canonical)}">` : '';
+  // Crawlers (X, Slack, iMessage) refuse relative or ambiguous image URLs, so
+  // every link tag carries a full absolute address.
   const ogUrl = canonical ? `<meta property="og:url" content="${escapeHtml(canonical)}">` : '';
-  const ogImage = image ? `<meta property="og:image" content="${escapeHtml(image)}">` : '';
+  const ogImage = image
+    ? `<meta property="og:image" content="${escapeHtml(image)}">
+<meta property="og:image:type" content="${image.endsWith('.svg') ? 'image/svg+xml' : image.endsWith('.webp') ? 'image/webp' : 'image/png'}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">`
+    : '';
   // Cards rendered by the build are 1200x630; media images keep the square card.
   const largeCard = Boolean(image) && (mainImageKind === 'photo' || image.includes('/cards/'));
   const cardType = largeCard ? 'summary_large_image' : 'summary';
@@ -1458,7 +1471,7 @@ ${article.content}
   const canonical = pageUrl;
   const mediaImage = shareImageUrl(site, article);
   const cardImage = cardUrl(site, article.slug);
-  const shareImage = cardImage || mediaImage;
+  const shareImage = cardImage || mediaImage || svgCardUrl(site, article.slug);
   const jsonLdImage = shareImage
     ? [
         {
@@ -1657,7 +1670,7 @@ function build() {
   const leadMatch = String(body).match(/\{add\s+(photo|image|gif|video|audio|link|embed|youtube|vimeo)\s+([^{}|]+)/i);
   const firstMedia = leadMatch && /^(photo|image|gif)$/i.test(leadMatch[1]) ? resolveMedia({ localMedia: new Map() }, leadMatch[2], mediaIndex) : null;
   const mainImage = firstMedia && firstMedia.rel ? firstMedia.rel : '';
-  const mainImageKind = mainImage && /^photo\./i.test(leadMatch[1]) ? 'photo' : mainImage ? 'gif' : '';
+  const mainImageKind = mainImage && /^photo$/i.test(leadMatch[1]) ? 'photo' : mainImage ? 'gif' : '';
     const slug = uniqueSlug(fm.slug || stripOrderPrefix(sourceBase), usedSlugs);
 
     const folderKeys = [
@@ -1795,7 +1808,7 @@ function build() {
       const png = path.join(SITE_DIR, 'cards', `${article.slug}.png`);
       if (fs.existsSync(png)) {
         fs.copyFileSync(png, path.join(OUT_DIR, 'cards', `${article.slug}.png`));
-      } else {
+      } else if (!article.shareImage) {
         fs.writeFileSync(path.join(OUT_DIR, 'cards', `${article.slug}.svg`), shareCardSvg(site, article), 'utf8');
       }
     }
