@@ -73,12 +73,10 @@ media: custom-folder
 
 Each article gets its own folder inside `media/`. Folder matching ignores case,
 spaces, hyphens and punctuation, so all of these work for
-`txt/Reimann.md`:
+`txt/_.md`:
 
 ```text
-media/Reimann/r1.webp
-media/reimann/r1.webp
-media/REIMANN/r1.webp
+media/_/r1.webp
 ```
 
 The file name is the key you use in the article:

@@ -3,7 +3,7 @@
 Everything starts with a question:
 After reading OpenAI's Schanuel's conjecture proof
 
-https://github.com/openai/math/blob/main/preprints/Schanuels-conjecture-December-11-2026/paper.pdf
+{add link https://github.com/openai/math/blob/main/preprints/Schanuels-conjecture-December-11-2026/paper.pdf | Read OpenAI/math/history.md}
 
 why Schanuel's conjecture can be read as a mean-width / CAT(0) inequality?
 where does the reading breaks, holds, and still needs arithmetic. 
@@ -79,8 +79,9 @@ origin), while unsymmetrized width only sees affine spread.
 no width), yet it spans \((\R\). Symmetrized: \((S_{\mathrm{sym}}=\{\pm1\}\),
 \((\rho_0=1\), \((W=2\). Mirror first, then measure — the price sees the spanning.
 
-[!inradius_sym.png]
-*Figure: symmetrized hull \((S_{\mathrm{sym}}\) (schematic). The red circle is the inradius \((\rho_d\); every width direction is at least \((2\rho_d\), and the mean width (price) averages these widths: \((\mathcal P_d\ge C_D\rho_d\).*
+{add photo inradius_sym.png}
+*Figure: symmetrized hull \((S_{\mathrm{sym}}\) (schematic). The red circle is the inradius \((\rho_d\);
+every width direction is at least \((2\rho_d\), and the mean width (price) averages these widths: \((\mathcal P_d\ge C_D\rho_d\).*
 
 ## The solution: proved core + conditional quantitative form
 
@@ -115,7 +116,7 @@ scaling \(((1,i)\to(\frac{1}{100},i/100)\) preserves rank 2 and shrinks width to
 Rational rank is scale-invariant; width is positively homogeneous. No function of
 rank can bound width below. *The price must live on translates, not on \((z\) itself.*
 
-[!c3_examples.png]
+{add photo c3_examples.png}
 *Figure: the C3 counterexamples from the paper's table — rank does not read off argument-site width.*
 
 **Unsymmetrized average width (C1, refuted both ways).** \((W(S)>0\) means affine
@@ -169,4 +170,4 @@ equals its length) is the price \((\mathcal P_d\). Inradius is the *shortest* sh
 (\((\ge2\rho_d\) in the symmetrized width convention). Schanuel lives in the shortest
 shadow, not the average one — the paper's whole point in one picture.
 
-https://github.com/Seer09/Research/blob/main/mathematica/Spectral%20Schanuel%20Inequality/Seer09_Spectral_Schanue_Inequality.pdf
+{add link https://github.com/Seer09/Research/blob/main/mathematica/Spectral%20Schanuel%20Inequality/Seer09_Spectral_Schanue_Inequality.pdf | Read the Original}
