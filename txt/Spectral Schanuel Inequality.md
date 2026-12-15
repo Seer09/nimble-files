@@ -1,6 +1,7 @@
 ## Spectral Schanuel Inequality:
 
-Everything starts with a question:
+Everything starts with a question
+
 After reading OpenAI's Schanuel's conjecture proof
 
 {add link https://github.com/openai/math/blob/main/preprints/Schanuels-conjecture-December-11-2026/paper.pdf | Read OpenAI/math/history.md}
@@ -79,7 +80,7 @@ origin), while unsymmetrized width only sees affine spread.
 no width), yet it spans \((\R\). Symmetrized: \((S_{\mathrm{sym}}=\{\pm1\}\),
 \((\rho_0=1\), \((W=2\). Mirror first, then measure — the price sees the spanning.
 
-{add photo inradius_sym.png}
+{add photo inradius_sym_beige.png}
 *Figure: symmetrized hull \((S_{\mathrm{sym}}\) (schematic). The red circle is the inradius \((\rho_d\);
 every width direction is at least \((2\rho_d\), and the mean width (price) averages these widths: \((\mathcal P_d\ge C_D\rho_d\).*
 
@@ -116,7 +117,7 @@ scaling \(((1,i)\to(\frac{1}{100},i/100)\) preserves rank 2 and shrinks width to
 Rational rank is scale-invariant; width is positively homogeneous. No function of
 rank can bound width below. *The price must live on translates, not on \((z\) itself.*
 
-{add photo c3_examples.png}
+{add photo c3_examples_beige.png}
 *Figure: the C3 counterexamples from the paper's table — rank does not read off argument-site width.*
 
 **Unsymmetrized average width (C1, refuted both ways).** \((W(S)>0\) means affine
