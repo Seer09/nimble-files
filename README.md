@@ -1,5 +1,12 @@
 # nimble files
 
+**List:**
+
+1. Spectral Schanuel Inequality : https://seer09.github.io/nimble-files/articles/spectral-schanuel-inequality
+
+
+**Description:**
+
 A small, quiet home for articles. Everything is plain text in `txt/`, media sits
 beside it in `media/`, and a zero-dependency Node script builds the site into
 `_site/`.
