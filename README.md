@@ -2,7 +2,7 @@
 
 **List:**
 
-1. Spectral Schanuel Inequality : https://seer09.github.io/nimble-files/articles/spectral-schanuel-inequality
+1. Spectral Inequality For Period Translates - [Article](https://seer09.github.io/nimble-files/articles/spectral-inequality-for-period-translates)
 
 
 **Description:**
